@@ -176,17 +176,48 @@ footer a { color: #2563eb; text-decoration: none; }
 </div>
 
 <footer>
-  数据自动保存在本浏览器，不会上传到其他服务器 ｜ 项目源码：<a href="https://github.com/Mmh321/ai-test-case-generator" target="_blank">GitHub / Mmh321</a>
+  数据自动保存在本浏览器，不会上传到其他服务器 ｜ <a href="javascript:void(0)" onclick="changeKey()">更换 DeepSeek key</a> ｜ 项目源码：<a href="https://github.com/Mmh321/ai-test-case-generator" target="_blank">GitHub / Mmh321</a>
 </footer>
+</div>
+
+<div id="keyOverlay" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:99; align-items:center; justify-content:center;">
+  <div style="background:#fff; border-radius:12px; padding:26px; width:440px; max-width:92%;">
+    <h3 style="margin-bottom:8px;">填写 DeepSeek API Key</h3>
+    <p class="hint">Key 只保存在你自己浏览器的本地存储中，不会上传到任何服务器，也不会出现在网页代码里。获取地址：platform.deepseek.com → API keys。</p>
+    <input id="keyInput" type="password" placeholder="sk-…" style="display:block; width:100%; margin-top:12px; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; font-size:14px;">
+    <div class="row" style="justify-content:flex-end;">
+      <button id="keySave">保存并继续</button>
+    </div>
+  </div>
 </div>
 
 <script>
 /* ================= 配置 ================= */
 const CONFIG = {
-  apiKey: "sk-beba967987c74f1281490be271c52d8f",
   baseUrl: "https://api.deepseek.com/v1",
   model: "deepseek-chat"
 };
+const KEY_STORE = "atcg-key";
+function getApiKey() { return localStorage.getItem(KEY_STORE) || ""; }
+function askApiKey() {
+  return new Promise(resolve => {
+    $("keyOverlay").style.display = "flex";
+    $("keyInput").value = getApiKey();
+    $("keyInput").focus();
+    $("keySave").onclick = () => {
+      const v = $("keyInput").value.trim();
+      if (!v) { $("keyInput").placeholder = "请粘贴 sk- 开头的 DeepSeek key"; return; }
+      localStorage.setItem(KEY_STORE, v);
+      $("keyOverlay").style.display = "none";
+      resolve(v);
+    };
+  });
+}
+async function ensureKey() { return getApiKey() || askApiKey(); }
+function changeKey() {
+  localStorage.removeItem(KEY_STORE);
+  askApiKey();
+}
 
 /* ================= 提示词（与项目 prompt.py 完全一致） ================= */
 const TEST_POINTS_SYSTEM_PROMPT = `你是资深软件测试工程师，第一步任务是从需求材料中提取「测试点」。
@@ -383,9 +414,10 @@ async function callLLM(systemPrompt, userPrompt, loadingId, loadingText) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 180000);
   try {
+    const apiKey = await ensureKey();
     const res = await fetch(CONFIG.baseUrl + "/chat/completions", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + CONFIG.apiKey },
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey },
       body: JSON.stringify({
         model: CONFIG.model,
         temperature: 0.2,
@@ -397,6 +429,10 @@ async function callLLM(systemPrompt, userPrompt, loadingId, loadingText) {
       signal: controller.signal
     });
     if (!res.ok) {
+      if (res.status === 401) {
+        localStorage.removeItem(KEY_STORE);
+        throw new Error("DeepSeek key 无效或已失效，请点击生成重填（或页面底部「更换 key」）");
+      }
       const errText = await res.text();
       throw new Error("DeepSeek 接口返回 " + res.status + "：" + errText.slice(0, 200));
     }
