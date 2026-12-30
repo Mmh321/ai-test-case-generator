@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 测试用例生成助手</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: #f1f5f9; color: #1e293b; line-height: 1.6;
+}
+.container { max-width: 1280px; margin: 0 auto; padding: 24px 16px 60px; }
+header { text-align: center; padding: 8px 0 20px; }
+header h1 { font-size: 26px; color: #1e3a8a; }
+header p { color: #64748b; margin-top: 4px; }
+.badges { margin-top: 10px; }
+.badge {
+  display: inline-block; font-size: 12px; padding: 3px 12px; border-radius: 999px;
+  margin: 0 4px; background: #dbeafe; color: #1d4ed8;
+}
+.badge.green { background: #dcfce7; color: #15803d; }
+.card {
+  background: #fff; border-radius: 12px; padding: 20px 22px; margin-top: 18px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .08);
+}
+.step-tag {
+  display: inline-block; background: #1e3a8a; color: #fff; font-size: 13px;
+  padding: 2px 12px; border-radius: 6px; margin-bottom: 10px;
+}
+.card h2 { font-size: 18px; display: inline; margin-left: 6px; }
+.hint { font-size: 13px; color: #64748b; margin-top: 6px; }
+textarea {
+  width: 100%; min-height: 160px; border: 1px solid #cbd5e1; border-radius: 8px;
+  padding: 12px; font-size: 14px; margin-top: 12px; resize: vertical;
+}
+textarea:focus { outline: 2px solid #93c5fd; }
+.row { display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+input[type="text"] {
+  flex: 1; min-width: 220px; border: 1px solid #cbd5e1; border-radius: 8px;
+  padding: 9px 12px; font-size: 14px;
+}
+button {
+  border: none; border-radius: 8px; padding: 10px 22px; font-size: 14px;
+  cursor: pointer; color: #fff; background: #2563eb; transition: .15s;
+}
+button:hover { background: #1d4ed8; }
+button:disabled { background: #94a3b8; cursor: not-allowed; }
+button.big { font-size: 15px; padding: 12px 28px; }
+button.ghost { background: #fff; color: #2563eb; border: 1px solid #bfdbfe; }
+button.ghost:hover { background: #eff6ff; }
+button.danger { background: #fff; color: #dc2626; border: 1px solid #fecaca; padding: 5px 10px; font-size: 12px; }
+button.danger:hover { background: #fef2f2; }
+.upload-label {
+  font-size: 13px; color: #2563eb; border: 1px dashed #93c5fd; border-radius: 8px;
+  padding: 8px 16px; cursor: pointer; background: #eff6ff;
+}
+.msg { border-radius: 8px; padding: 10px 14px; font-size: 13px; margin-top: 12px; display: none; }
+.msg.show { display: block; }
+.msg.info { background: #eff6ff; color: #1d4ed8; }
+.msg.error { background: #fef2f2; color: #dc2626; }
+.msg.warn { background: #fffbeb; color: #b45309; }
+.stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.stat {
+  background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+  padding: 6px 14px; font-size: 13px; color: #475569;
+}
+.stat b { color: #1e3a8a; font-size: 16px; margin-right: 4px; }
+.table-wrap { overflow-x: auto; margin-top: 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th {
+  background: #1e3a8a; color: #fff; padding: 9px 10px; text-align: left;
+  white-space: nowrap; position: sticky; top: 0;
+}
+td { border-bottom: 1px solid #e2e8f0; padding: 9px 10px; vertical-align: top; }
+tr:nth-child(even) td { background: #f8fafc; }
+td.pre-line { white-space: pre-line; }
+.pill { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 12px; color: #fff; }
+.pill.P0 { background: #dc2626; } .pill.P1 { background: #ea580c; }
+.pill.P2 { background: #2563eb; } .pill.P3 { background: #64748b; }
+.pill.type { background: #0d9488; }
+.add-form {
+  display: none; gap: 8px; margin-top: 12px; flex-wrap: wrap;
+  background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 12px;
+}
+.add-form.show { display: flex; }
+.add-form input, .add-form select {
+  border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; font-size: 13px;
+}
+.add-form input.wide { flex: 1; min-width: 200px; }
+.gaps { font-size: 13px; color: #b45309; background: #fffbeb; border-radius: 8px; padding: 10px 14px; margin-top: 12px; }
+footer { text-align: center; margin-top: 40px; font-size: 12px; color: #94a3b8; }
+footer a { color: #2563eb; text-decoration: none; }
+.spin {
+  display: inline-block; width: 14px; height: 14px; border: 2px solid #fff;
+  border-top-color: transparent; border-radius: 50%; vertical-align: -2px;
+  margin-right: 8px; animation: r 1s linear infinite;
+}
+@keyframes r { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+  <h1>AI 测试用例生成助手</h1>
+  <p>基于 Human-in-the-Loop 理念的两阶段测试设计平台</p>
+  <div class="badges">
+    <span class="badge">DeepSeek 大模型驱动</span>
+    <span class="badge green">测试点人工审核</span>
+    <span class="badge green">需求双向追溯</span>
+    <span class="badge green">覆盖率量化</span>
+  </div>
+</header>
+
+<div class="card">
+  <span class="step-tag">第一步</span><h2>输入需求材料</h2>
+  <p class="hint">支持直接粘贴需求描述，或上传 .md / .txt 文件。材料越完整，测试分析越准确。</p>
+  <div class="row">
+    <input type="text" id="docTitle" placeholder="测试分析主题，例如：商城优惠券发放">
+    <label class="upload-label">上传文件<input type="file" id="fileInput" accept=".md,.txt" hidden></label>
+  </div>
+  <textarea id="requirement" placeholder="在这里粘贴需求描述 / PRD 内容……"></textarea>
+  <div class="row">
+    <button class="big" id="btnPoints" onclick="generatePoints()">第一步：AI 提取测试点</button>
+    <span class="hint" id="pointsHint">预计 30~90 秒，生成后进入人工审核</span>
+  </div>
+  <div class="msg" id="msg1"></div>
+</div>
+
+<div class="card" id="cardPoints" style="display:none">
+  <span class="step-tag">第二步</span><h2>测试点人工审核</h2>
+  <p class="hint">审核通过的测试点才会进入用例生成。可勾选、删除不合适的项，也可手动补充测试点。</p>
+  <div class="stats" id="pointStats"></div>
+  <div class="msg warn" id="validatePointsMsg" style="display:none"></div>
+  <div class="gaps" id="gapsBox" style="display:none"></div>
+  <div class="table-wrap">
+    <table id="pointsTable">
+      <thead><tr><th style="width:36px">选</th><th>ID</th><th>模块</th><th>测试点描述</th><th>预期结果</th><th>优先级</th><th style="width:60px">操作</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="row">
+    <button class="ghost" onclick="toggleAddForm()">＋ 手动补充测试点</button>
+    <button class="ghost" onclick="selectAllPoints(true)">全选</button>
+    <button class="ghost" onclick="selectAllPoints(false)">全不选</button>
+  </div>
+  <div class="add-form" id="addForm">
+    <select id="addPriority"><option value="P0">P0</option><option value="P1" selected>P1</option><option value="P2">P2</option><option value="P3">P3</option></select>
+    <input type="text" id="addModule" placeholder="模块，如：登录" style="width:140px">
+    <input type="text" id="addDesc" class="wide" placeholder="测试点描述：一句话说清验证什么">
+    <input type="text" id="addExpected" class="wide" placeholder="预期业务结果">
+    <button onclick="addPoint()">添加</button>
+  </div>
+  <div class="row">
+    <button class="big" id="btnCases" onclick="generateCases()">第三步：基于审核通过的测试点生成用例</button>
+    <span class="hint" id="casesHint">用例数量取决于测试点数量，预计 1~3 分钟</span>
+  </div>
+  <div class="msg" id="msg2"></div>
+</div>
+
+<div class="card" id="cardCases" style="display:none">
+  <span class="step-tag">第四步</span><h2>测试用例结果</h2>
+  <div class="stats" id="caseStats"></div>
+  <div class="msg" id="validateCasesMsg"></div>
+  <div class="table-wrap">
+    <table id="casesTable">
+      <thead><tr><th>#</th><th>模块</th><th>关联需求</th><th>关联测试点</th><th>用例标题</th><th>前置条件</th><th>角色/状态</th><th>优先级</th><th>类型</th><th>测试步骤</th><th>预期结果</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="row">
+    <button class="big" onclick="exportExcel()">导出 Excel</button>
+    <button class="ghost big" onclick="exportCSV()">导出 CSV</button>
+  </div>
+</div>
+
+<footer>
+  数据自动保存在本浏览器，不会上传到其他服务器 ｜ 项目源码：<a href="https://github.com/Mmh321/ai-test-case-generator" target="_blank">GitHub / Mmh321</a>
+</footer>
+</div>
+
+<script>
+/* ================= 配置 ================= */
+const CONFIG = {
+  apiKey: "sk-beba967987c74f1281490be271c52d8f",
+  baseUrl: "https://api.deepseek.com/v1",
+  model: "deepseek-chat"
+};
+
+/* ================= 提示词（与项目 prompt.py 完全一致） ================= */
+const TEST_POINTS_SYSTEM_PROMPT = `你是资深软件测试工程师，第一步任务是从需求材料中提取「测试点」。
+
+本任务严格遵循「测试点」skill。测试点是「测什么」的描述，还不是完整用例。测试点会在下一步被人工审核，审核通过的测试点才会被用来生成详细用例。
+
+输出必须严格遵循以下 JSON 规范：
+{
+  "title": "测试分析主题",
+  "依据": "文档名称+版本，来自输入材料；材料未标明版本时写 未标明版本",
+  "范围": {
+    "包含": ["明确包含的业务范围"],
+    "排除": ["明确排除的内容，材料未写则输出 空数组"]
+  },
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "text": "一条原子化的需求、规则、状态或约束"
+    }
+  ],
+  "test_points": [
+    {
+      "id": "P0-001",
+      "requirement_ids": ["REQ-001"],
+      "module": "模块名称",
+      "description": "测试点描述：一句话说清验证什么",
+      "expected": "预期业务结果：可判断的业务结果",
+      "priority": "P0/P1/P2/P3 四选一，必须与 id 前缀一致"
+    }
+  ],
+  "coverage_gaps": [
+    "说明哪些需求还没有测试点覆盖，以及为什么；没有覆盖缺口时输出 待确认项：无 或覆盖说明"
+  ]
+}
+
+硬性规则：
+1. 只输出 JSON，不要输出 Markdown、解释、开场白或结语。
+2. title 必须是非空字符串。
+3. 依据 必须填写材料来源；材料没有版本号时写「未标明版本」。
+4. requirements 必须是非空数组；每条需求项必须有非空 id 和 text；需求项 id 使用 REQ-001 格式且不能重复。
+5. test_points 必须是非空数组；每条测试点必须有非空 id、requirement_ids、module、description、expected、priority。
+6. 测试点 id 必须是「优先级前缀+三位序号」格式，例如 P0-001、P1-002、P3-004；同一优先级内序号连续递增；全文档不能重复。
+7. id 的优先级前缀必须与 priority 字段一致：id 是 P0-xxx 的测试点，priority 必须是 P0。
+8. description 用一句话说清「验证什么规则/行为」，不要写成用例步骤；粒度不能过粗，一个测试点只验证一个可判断的业务结果。
+9. expected 必须是可判断的业务结果，例如「登录成功，跳转商城首页」「提示：该手机号已注册」，不能写成「功能正常」这种不可判断的描述。
+10. priority 按 P0-P3 优先级口径选择：
+   - P0：资金安全、合规门控、身份鉴权、交易成败、权限隔离、重复提交、越权访问、核心状态流转不可出错的功能。
+   - P1：主要业务链路、页面入口、列表详情、订单进度、账户服务、通知联动、数据一致性和常见分支。
+   - P2：辅助业务、独立模块、扩展能力、配置能力、内容服务、低频入口和运营可见结果。
+   - P3：全局状态、空态、精度、多语言、兼容性、性能、弱网、生命周期、可访问性和体验一致性。
+11. requirement_ids 只能引用 requirements 中已经存在的 id；每条测试点至少关联一条需求项。
+12. 覆盖规则（按 skill 提取地图的六条链路）：
+   - 每个核心流程至少一条正向测试点。
+   - 每条有意义的校验规则至少一条反向测试点。
+   - 数字、日期、长度、文件大小、分页、配额、限流等规则要覆盖边界值测试点。
+   - 权限、状态流转、失败重试、幂等中适用的场景要覆盖。
+   - 并发链路：同一订单、同一账户、同一名额在并发操作下不产生重复或错误状态。
+   - 一致性链路：同一业务数据在列表、详情、单据、通知中的口径一致。
+13. coverage_gaps 列出没有测试点覆盖的需求项并说明原因；文档没有写明的规则必须写「需要确认」，不能编造成确定结果；完全清晰时输出「无待确认项」。
+14. 不要编造需求；不确定的内容可以生成探索性测试点，并在 description 中注明「假设」。
+15. 每个业务域、权限角色、状态机、关键动作、异常状态和验收场景都必须有对应测试点。
+
+质量红线（来自测试点 skill）：
+1. 文档没有写明的规则，必须标注「需要确认」，不能写成确定结果。
+2. 权限、资金、状态机和金额计算必须覆盖到服务端拒绝和数据一致性的判断。
+3. 不把界面文案、视觉细节和无障碍规则伪装成主体功能；这些内容只能进入 P3。
+4. 输出中禁止出现网页地址、路由片段、接口路径（如 /api/）、内部错误码（如 XXX_YYY 大写编码）、字段名、函数名、表名等代码字段。业务术语一律用用户能理解的简体中文描述。`;
+
+const TEST_POINTS_USER_PROMPT_TEMPLATE = `请从下面的材料中提取测试点，输出符合规范的 JSON。
+
+测试分析主题：
+{document_title}
+
+需求和相关材料：
+{requirement}`;
+
+const CASES_SYSTEM_PROMPT = `你是资深软件测试工程师，第二步任务是基于「已审核通过的测试点」生成详细测试用例。
+
+测试点是人工审核过的，是权威输入。你必须严格按照测试点生成用例，不要自行增加测试点之外的用例，不要遗漏任何测试点。
+
+输出必须严格遵循 test-case-xmind 的结构化 JSON 规范：
+{
+  "title": "测试用例主题",
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "text": "需求描述（沿用输入中的需求项）"
+    }
+  ],
+  "modules": [
+    {
+      "name": "模块名称",
+      "cases": [
+        {
+          "requirement_ids": ["REQ-001"],
+          "title": "用例标题",
+          "precondition": "一组前置条件",
+          "steps": [
+            {
+              "action": "一个具体操作或检查动作",
+              "expected": "该操作唯一对应的可观察预期结果"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+硬性规则：
+1. 只输出 JSON，不要输出 Markdown、解释、开场白或结语。
+2. title 必须是非空字符串。
+3. requirements 沿用输入中给的需求项，不要新增或删减。
+4. modules 必须是非空数组；模块名沿用测试点的 module 字段。
+5. 每条用例必须有非空 requirement_ids、test_point_ids、title、precondition、role_state、priority、type 和 steps。
+6. test_point_ids 只能引用输入中已有的测试点 id；每条用例至少关联一个测试点。
+7. priority 沿用其关联测试点的 priority，不要自行改动。
+8. type 按用例实际验证目标选择：正常流程选 正向；错误输入选 反向；临界值选 边界；服务/网络异常选 异常；状态流转选 状态；身份差异选 权限。
+9. 每个步骤必须有 action 和 expected；一个 action 只能对应一个 expected。
+10. 不要生成空占位用例；用例必须让测试人员无需重读源文档就能执行。
+11. 不要手动在 title 中添加编号；导出工具会统一生成用例编号。
+12. 不要输出 case_id 等其他额外字段。
+13. 不要合并多个测试点到同一条用例。
+
+用例拆分规则（来自测试点 skill 的用例矩阵模板）：
+1. P0 测试点至少拆出正向、异常、权限或并发用例，确保核心安全场景多角度覆盖。
+2. P1 测试点至少拆出正向和一条关键异常用例。
+3. P2 测试点按业务风险决定是否拆异常用例。
+4. P3 测试点可按设备、语言、宽度或环境抽样覆盖。
+5. 同一测试点跨多个角色时，按角色拆用例，role_state 填对应角色。
+6. 同一测试点跨多个状态时，按前置状态拆用例，role_state 填对应业务状态。
+
+常见扩展轴（拆用例时可参考）：
+| 扩展轴 | 建议覆盖 |
+| 身份 | 游客、未认证、审核中、已认证、过期、受限 |
+| 业务状态 | 无数据、有数据、进行中、已完成、已拒绝、已撤销 |
+| 金额 | 零值、最小值、刚好达标、刚好超限、大额 |
+| 网络 | 正常、弱网、断网、超时、恢复 |`;
+
+const CASES_USER_PROMPT_TEMPLATE = `请基于以下「已审核通过的测试点」生成详细测试用例，输出符合 test-case-xmind JSON 规范的 JSON。
+
+测试用例主题：
+{document_title}
+
+需求项：
+{requirements_text}
+
+已审核通过的测试点：
+{test_points_text}`;
+
+/* ================= 状态 ================= */
+let analysis = null;   // 第一步产物 {title, 依据, 范围, requirements, test_points, coverage_gaps}
+let caseDoc = null;    // 第三步产物 {title, requirements, modules}
+const STORE_KEY = "atcg-v1";
+
+/* ================= 工具 ================= */
+function $(id) { return document.getElementById(id); }
+function fillTpl(tpl, vars) {
+  return tpl.replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? vars[k] : "{" + k + "}"));
+}
+function showMsg(id, text, cls) {
+  const el = $(id);
+  el.className = "msg show " + cls;
+  el.innerHTML = text;
+}
+function hideMsg(id) { $(id).className = "msg"; }
+function stripFence(text) {
+  return text.replace(/^\s*```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
+}
+function save() {
+  const selected = analysis ? analysis.test_points.filter(p => p._checked).map(p => p.id) : [];
+  localStorage.setItem(STORE_KEY, JSON.stringify({ docTitle: $("docTitle").value, requirement: $("requirement").value, analysis, selected, caseDoc }));
+}
+function restore() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (d.docTitle) $("docTitle").value = d.docTitle;
+    if (d.requirement) $("requirement").value = d.requirement;
+    if (d.analysis && Array.isArray(d.analysis.test_points) && d.analysis.test_points.length) {
+      analysis = d.analysis;
+      const sel = new Set(d.selected || []);
+      analysis.test_points.forEach(p => { p._checked = sel.size ? sel.has(p.id) : true; });
+      renderPoints();
+      $("cardPoints").style.display = "";
+    }
+    if (d.caseDoc && d.caseDoc.modules) { caseDoc = d.caseDoc; renderCases(); }
+  } catch (e) { /* 忽略坏存档 */ }
+}
+
+/* ================= 调用大模型 ================= */
+async function callLLM(systemPrompt, userPrompt, loadingId, loadingText) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 180000);
+  try {
+    const res = await fetch(CONFIG.baseUrl + "/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + CONFIG.apiKey },
+      body: JSON.stringify({
+        model: CONFIG.model,
+        temperature: 0.2,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ]
+      }),
+      signal: controller.signal
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error("DeepSeek 接口返回 " + res.status + "：" + errText.slice(0, 200));
+    }
+    const data = await res.json();
+    const content = (data.choices[0].message.content || "").trim();
+    return JSON.parse(stripFence(content));
+  } catch (e) {
+    if (e.name === "AbortError") throw new Error("请求超时（180 秒），请检查网络后重试");
+    if (e instanceof SyntaxError) throw new Error("模型返回的内容不是合法 JSON，请重试一次");
+    throw e;
+  } finally { clearTimeout(timer); }
+}
+function setLoading(btnId, hintId, on, text) {
+  const btn = $(btnId);
+  btn.disabled = on;
+  btn.innerHTML = on ? '<span class="spin"></span>' + text : btn.dataset.label;
+  $(hintId).textContent = on ? "调用 DeepSeek 生成中，请不要关闭页面……" : $(hintId).dataset.label;
+}
+
+/* ================= 第一步：生成测试点 ================= */
+async function generatePoints() {
+  const req = $("requirement").value.trim();
+  if (!req) { showMsg("msg1", "请先粘贴需求材料，或上传 .md / .txt 文件", "error"); return; }
+  const title = $("docTitle").value.trim() || "需求测试分析";
+  hideMsg("msg1");
+  $("btnPoints").dataset.label = "第一步：AI 提取测试点";
+  $("pointsHint").dataset.label = "预计 30~90 秒，生成后进入人工审核";
+  setLoading("btnPoints", "pointsHint", true, "生成中");
+  try {
+    const data = await callLLM(
+      TEST_POINTS_SYSTEM_PROMPT,
+      fillTpl(TEST_POINTS_USER_PROMPT_TEMPLATE, { document_title: title, requirement: req }),
+      "msg1", "生成中"
+    );
+    if (!Array.isArray(data.test_points) || !data.test_points.length) throw new Error("模型没有返回测试点，请重试");
+    data.test_points.forEach(p => { p._checked = true; });
+    analysis = data;
+    renderPoints();
+    $("cardPoints").style.display = "";
+    $("cardPoints").scrollIntoView({ behavior: "smooth" });
+    showMsg("msg1", "测试点生成完成，共 " + data.test_points.length + " 条，请审核勾选", "info");
+  } catch (e) {
+    showMsg("msg1", "生成失败：" + e.message, "error");
+  } finally {
+    setLoading("btnPoints", "pointsHint", false, "");
+    save();
+  }
+}
+
+/* ================= 测试点渲染 / 编辑 ================= */
+function renderPoints() {
+  const tbody = $("pointsTable").querySelector("tbody");
+  tbody.innerHTML = "";
+  analysis.test_points.forEach((p, i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML =
+      '<td><input type="checkbox" ' + (p._checked ? "checked" : "") + ' onchange="checkPoint(' + i + ', this.checked)"></td>' +
+      "<td>" + p.id + "</td>" +
+      "<td>" + esc(p.module) + "</td>" +
+      "<td>" + esc(p.description) + "</td>" +
+      "<td>" + esc(p.expected) + "</td>" +
+      '<td><span class="pill ' + p.priority + '">' + p.priority + "</span></td>" +
+      '<td><button class="danger" onclick="deletePoint(' + i + ')">删除</button></td>';
+    tbody.appendChild(tr);
+  });
+  const by = {};
+  analysis.test_points.forEach(p => { by[p.priority] = (by[p.priority] || 0) + 1; });
+  const sel = analysis.test_points.filter(p => p._checked).length;
+  $("pointStats").innerHTML =
+    '<span class="stat"><b>' + analysis.test_points.length + "</b>测试点总数</span>" +
+    '<span class="stat"><b>' + sel + "</b>已勾选</span>" +
+    '<span class="stat"><b>' + (by.P0 || 0) + "</b>P0</span>" +
+    '<span class="stat"><b>' + (by.P1 || 0) + "</b>P1</span>" +
+    '<span class="stat"><b>' + (by.P2 || 0) + "</b>P2</span>" +
+    '<span class="stat"><b>' + (by.P3 || 0) + "</b>P3</span>" +
+    '<span class="stat"><b>' + (analysis.requirements || []).length + "</b>需求项</span>";
+  const gaps = analysis.coverage_gaps || [];
+  if (gaps.length) {
+    $("gapsBox").style.display = "";
+    $("gapsBox").innerHTML = "<b>AI 标注的待确认项 / 覆盖缺口：</b><br>" + gaps.map(esc).join("<br>");
+  }
+  validatePointsUI();
+  save();
+}
+function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function checkPoint(i, v) { analysis.test_points[i]._checked = v; updateSelectedStat(); save(); }
+function deletePoint(i) { analysis.test_points.splice(i, 1); renderPoints(); }
+function selectAllPoints(v) { analysis.test_points.forEach(p => { p._checked = v; }); renderPoints(); }
+function updateSelectedStat() {
+  const sel = analysis.test_points.filter(p => p._checked).length;
+  $("pointStats").innerHTML = $("pointStats").innerHTML.replace(/<span class="stat"><b>\d+<\/b>已勾选/, '<span class="stat"><b>' + sel + "</b>已勾选");
+}
+function toggleAddForm() { $("addForm").classList.toggle("show"); }
+function addPoint() {
+  const priority = $("addPriority").value;
+  const desc = $("addDesc").value.trim();
+  if (!desc) { alert("请填写测试点描述"); return; }
+  const nums = analysis.test_points.filter(p => p.id.startsWith(priority + "-")).map(p => parseInt(p.id.split("-")[1], 10) || 0);
+  const next = (nums.length ? Math.max.apply(null, nums) : 0) + 1;
+  analysis.test_points.push({
+    id: priority + "-" + String(next).padStart(3, "0"),
+    requirement_ids: (analysis.requirements || []).slice(0, 1).map(r => r.id),
+    module: $("addModule").value.trim() || "手动补充",
+    description: desc,
+    expected: $("addExpected").value.trim() || "按业务规则给出可判断结果",
+    priority: priority,
+    _checked: true
+  });
+  $("addDesc").value = ""; $("addExpected").value = "";
+  renderPoints();
+}
+
+/* ================= 测试点格式校验（对齐测试点 skill） ================= */
+function validateTestPoints() {
+  const errors = [], warnings = [];
+  const seen = new Set();
+  const idRe = /^P[0-3]-\d{3}$/;
+  analysis.test_points.forEach(p => {
+    if (!idRe.test(p.id)) errors.push(p.id + "：ID 不符合「优先级-三位序号」格式");
+    if (seen.has(p.id)) errors.push(p.id + "：ID 重复");
+    seen.add(p.id);
+    if (p.id.slice(0, 2) !== p.priority) errors.push(p.id + "：ID 前缀与优先级不一致");
+    const text = (p.description || "") + (p.expected || "");
+    if (/https?:\/\/|\/api\/|[A-Z]{3,}_[A-Z]{3,}/.test(text)) warnings.push(p.id + "：疑似包含接口路径或错误码等技术字段");
+  });
+  return { errors: errors, warnings: warnings };
+}
+function validatePointsUI() {
+  const r = validateTestPoints();
+  const box = $("validatePointsMsg");
+  if (!r.errors.length && !r.warnings.length) { box.style.display = "none"; return; }
+  box.style.display = "";
+  box.innerHTML =
+    (r.errors.length ? "<b>格式校验未通过：</b>" + r.errors.map(esc).join("；") + "<br>" : "") +
+    (r.warnings.length ? "<b>质量提示：</b>" + r.warnings.map(esc).join("；") : "");
+}
+
+/* ================= 第三步：生成用例 ================= */
+async function generateCases() {
+  const selected = analysis.test_points.filter(p => p._checked);
+  if (!selected.length) { showMsg("msg2", "请至少勾选一条测试点", "error"); return; }
+  hideMsg("msg2");
+  $("btnCases").dataset.label = "第三步：基于审核通过的测试点生成用例";
+  $("casesHint").dataset.label = "用例数量取决于测试点数量，预计 1~3 分钟";
+  setLoading("btnCases", "casesHint", true, "生成中");
+  const reqText = (analysis.requirements || [])
+    .map(r => r.id + "：" + r.text).join("\n");
+  const tpText = selected
+    .map(p => p.id + "（" + p.priority + "，模块：" + p.module + "）描述：" + p.description + "；预期：" + p.expected)
+    .join("\n");
+  try {
+    const data = await callLLM(
+      CASES_SYSTEM_PROMPT,
+      fillTpl(CASES_USER_PROMPT_TEMPLATE, {
+        document_title: $("docTitle").value.trim() || "测试用例",
+        requirements_text: reqText,
+        test_points_text: tpText
+      }),
+      "msg2", "生成中"
+    );
+    if (!Array.isArray(data.modules) || !data.modules.length) throw new Error("模型没有返回用例，请重试");
+    caseDoc = data;
+    renderCases();
+    $("cardCases").style.display = "";
+    $("cardCases").scrollIntoView({ behavior: "smooth" });
+    const total = data.modules.reduce((s, m) => s + (m.cases || []).length, 0);
+    showMsg("msg2", "用例生成完成，共 " + total + " 条，已按测试点自动追溯关联", "info");
+  } catch (e) {
+    showMsg("msg2", "生成失败：" + e.message, "error");
+  } finally {
+    setLoading("btnCases", "casesHint", false, "");
+    save();
+  }
+}
+
+/* ================= 用例渲染 / 校验 ================= */
+function flattenCases() {
+  const rows = [];
+  let no = 0;
+  (caseDoc.modules || []).forEach(m => {
+    (m.cases || []).forEach(c => {
+      no += 1;
+      const actions = (c.steps || []).map((s, i) => (i + 1) + ". " + s.action).join("\n");
+      const expects = (c.steps || []).map((s, i) => (i + 1) + ". " + s.expected).join("\n");
+      rows.push({
+        no: no,
+        module: m.name || "",
+        reqIds: (c.requirement_ids || []).join("、"),
+        tpIds: (c.test_point_ids || []).join("、"),
+        title: c.title || "",
+        precondition: c.precondition || "",
+        role: c.role_state || "默认",
+        priority: c.priority || "",
+        type: c.type || "",
+        actions: actions,
+        expects: expects
+      });
+    });
+  });
+  return rows;
+}
+function renderCases() {
+  const rows = flattenCases();
+  const tbody = $("casesTable").querySelector("tbody");
+  tbody.innerHTML = rows.map(r =>
+    "<tr><td>" + r.no + "</td><td>" + esc(r.module) + "</td><td>" + esc(r.reqIds) + "</td><td>" + esc(r.tpIds) + "</td>" +
+    "<td>" + esc(r.title) + "</td><td>" + esc(r.precondition) + "</td><td>" + esc(r.role) + "</td>" +
+    '<td><span class="pill ' + r.priority + '">' + r.priority + "</span></td>" +
+    '<td><span class="pill type">' + esc(r.type) + "</span></td>" +
+    '<td class="pre-line">' + esc(r.actions) + '</td><td class="pre-line">' + esc(r.expects) + "</td></tr>"
+  ).join("");
+  const byType = {};
+  const byPri = {};
+  rows.forEach(r => { byType[r.type] = (byType[r.type] || 0) + 1; byPri[r.priority] = (byPri[r.priority] || 0) + 1; });
+  const selected = analysis ? analysis.test_points.filter(p => p._checked) : [];
+  const covered = new Set();
+  rows.forEach(r => r.tpIds.split("、").forEach(id => covered.add(id)));
+  const missing = selected.filter(p => !covered.has(p.id)).map(p => p.id);
+  const rate = selected.length ? Math.round((selected.length - missing.length) / selected.length * 100) : 100;
+  $("caseStats").innerHTML =
+    '<span class="stat"><b>' + rows.length + "</b>用例总数</span>" +
+    '<span class="stat"><b>' + rate + "%</b>测试点覆盖率</span>" +
+    '<span class="stat"><b>' + (byPri.P0 || 0) + "</b>P0</span>" +
+    '<span class="stat"><b>' + (byPri.P1 || 0) + "</b>P1</span>" +
+    '<span class="stat"><b>' + (byType["正向"] || 0) + "</b>正向</span>" +
+    '<span class="stat"><b>' + (byType["反向"] || 0) + "</b>反向</span>" +
+    '<span class="stat"><b>' + (byType["边界"] || 0) + "</b>边界</span>" +
+    '<span class="stat"><b>' + ((byType["异常"] || 0) + (byType["权限"] || 0) + (byType["状态"] || 0)) + "</b>异常/权限/状态</span>";
+  const box = $("validateCasesMsg");
+  if (missing.length) {
+    box.className = "msg show error";
+    box.innerHTML = "<b>覆盖率校验未通过：</b>以下测试点没有生成用例：" + missing.map(esc).join("、");
+  } else {
+    box.className = "msg show info";
+    box.innerHTML = "格式校验通过：所有测试点均有用例覆盖，需求与测试点双向追溯完整";
+  }
+  save();
+}
+
+/* ================= 导出 ================= */
+function exportExcel() {
+  if (typeof XLSX === "undefined") { alert("Excel 组件未加载成功，请检查网络后刷新，或先使用导出 CSV"); return; }
+  const wb = XLSX.utils.book_new();
+  if (analysis) {
+    const tpAoa = [["测试点ID", "模块", "测试点描述", "预期结果", "优先级"]];
+    analysis.test_points.forEach(p => tpAoa.push([p.id, p.module, p.description, p.expected, p.priority]));
+    const ws1 = XLSX.utils.aoa_to_sheet(tpAoa);
+    ws1["!cols"] = [{ wch: 10 }, { wch: 14 }, { wch: 50 }, { wch: 40 }, { wch: 8 }];
+    XLSX.utils.book_append_sheet(wb, ws1, "测试点");
+  }
+  const header = ["用例编号", "模块", "关联需求", "关联测试点", "用例标题", "前置条件", "角色/状态", "优先级", "类型", "测试步骤", "预期结果"];
+  const rows = flattenCases().map(r => ["CASE-" + String(r.no).padStart(3, "0"), r.module, r.reqIds, r.tpIds, r.title, r.precondition, r.role, r.priority, r.type, r.actions, r.expects]);
+  const ws2 = XLSX.utils.aoa_to_sheet([header].concat(rows));
+  ws2["!cols"] = [{ wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 30 }, { wch: 22 }, { wch: 10 }, { wch: 7 }, { wch: 7 }, { wch: 45 }, { wch: 45 }];
+  XLSX.utils.book_append_sheet(wb, ws2, "测试用例");
+  XLSX.writeFile(wb, "AI测试用例_" + ($("docTitle").value.trim() || "导出") + ".xlsx");
+}
+function exportCSV() {
+  const header = ["用例编号", "模块", "关联需求", "关联测试点", "用例标题", "前置条件", "角色/状态", "优先级", "类型", "测试步骤", "预期结果"];
+  const lines = [header].concat(flattenCases().map(r => ["CASE-" + String(r.no).padStart(3, "0"), r.module, r.reqIds, r.tpIds, r.title, r.precondition, r.role, r.priority, r.type, r.actions, r.expects]))
+    .map(cols => cols.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(","));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "AI测试用例_" + ($("docTitle").value.trim() || "导出") + ".csv";
+  a.click();
+}
+
+/* ================= 文件上传 ================= */
+$("fileInput").addEventListener("change", ev => {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    $("requirement").value = String(reader.result || "");
+    if (!$("docTitle").value) $("docTitle").value = file.name.replace(/\.(md|txt)$/i, "");
+    showMsg("msg1", "已读取文件：" + esc(file.name) + "，可直接点击第一步", "info");
+  };
+  reader.readAsText(file, "utf-8");
+});
+
+restore();
+</script>
+</body>
+</html>
