@@ -14,6 +14,19 @@ from prompt import (
 )
 
 
+def _get_config(name: str) -> str | None:
+    """读取配置：优先 Streamlit 云端 secrets，其次本地环境变量/.env。"""
+    try:
+        import streamlit as st
+
+        if name in st.secrets:
+            return str(st.secrets[name])
+    except Exception:
+        # 本地直接运行时没有 secrets，走环境变量即可。
+        pass
+    return os.getenv(name)
+
+
 def build_messages(requirement: str, document_title: str) -> list[dict]:
     """构造发送给大模型的消息。"""
     return [
@@ -61,9 +74,9 @@ def generate_test_cases(
     if not requirement.strip():
         raise ValueError("需求描述不能为空")
 
-    api_key = api_key or os.getenv("OPENAI_API_KEY")
-    base_url = base_url or os.getenv("OPENAI_BASE_URL") or None
-    model_name = model_name or os.getenv("MODEL_NAME") or "gpt-4o-mini"
+    api_key = api_key or _get_config("OPENAI_API_KEY")
+    base_url = base_url or _get_config("OPENAI_BASE_URL") or None
+    model_name = model_name or _get_config("MODEL_NAME") or "gpt-4o-mini"
 
     if not api_key:
         raise RuntimeError("缺少 API Key，请在左侧填写 OPENAI_API_KEY")
@@ -96,9 +109,9 @@ def _build_client(
     model_name: str | None,
 ) -> tuple[OpenAI, str]:
     """构造 OpenAI 客户端并解析模型名，供多个生成函数复用。"""
-    api_key = api_key or os.getenv("OPENAI_API_KEY")
-    base_url = base_url or os.getenv("OPENAI_BASE_URL") or None
-    model_name = model_name or os.getenv("MODEL_NAME") or "gpt-4o-mini"
+    api_key = api_key or _get_config("OPENAI_API_KEY")
+    base_url = base_url or _get_config("OPENAI_BASE_URL") or None
+    model_name = model_name or _get_config("MODEL_NAME") or "gpt-4o-mini"
 
     if not api_key:
         raise RuntimeError("缺少 API Key，请在左侧填写 OPENAI_API_KEY")
